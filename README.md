@@ -28,3 +28,29 @@ Open http://127.0.0.1:8000/ops (any username), start `DLVTEST1`, then "Open cust
 
 ## Safety
 Template-only replies; PII masked in logs, timeline and model calls; STOP honoured in every state and remembered; no automatic second booking.
+
+## Test login
+Ops console: https://dellivery-ndr-rescue-o8ob.onrender.com/ops
+Username: `reviewer` (any name works). Password: `ndr-review-2026` (demo only, sandbox data).
+The first request can be slow if the free host is asleep.
+
+## Feature status
+| Item | Status |
+|---|---|
+| M1 discovery note | Done: `docs/discovery.md` |
+| M2 TMS client | Done |
+| M3 conversation agent | Done: four languages, one reminder, polite close |
+| M4 write-back and timeline | Done |
+| M5 ops console | Done: filters, takeover, metrics |
+| M6 safety | Done: masking, template replies, STOP |
+| G1 eval and cost | Done: `eval/run_eval.py`; cost uses assumed rates |
+| G2 brand config | Partial: actions, languages, greeting name; no tone setting |
+| Bonus: Hindi and Tamil script replies, pincode check | Done |
+| Bonus: voice call | Not built |
+
+## AI usage log
+| When | Tool | What it did | What I did |
+|---|---|---|---|
+| 25 Dec | Claude | Read the pilot pack; wrote the code, tests, mock TMS and documents | Gave the brief and pack |
+| 27 Dec | Claude | Matched the code to the real sandbox, fixed double booking, replaced a retired model | Ran the sandbox probe, pushed to GitHub, deployed on Render, ran live tests |
+| Runtime | LLM via Groq (optional) | Classifies messages the rules cannot read | Set up the key |
