@@ -25,7 +25,10 @@ def classify(text, today, state, names=()):
     """Return (result or None, tokens_used)."""
     if not enabled() or pii.looks_like_address(text):
         return None, 0
-    body = {"model": os.getenv("LLM_MODEL", "llama-3.1-8b-instant"), "temperature": 0, "max_tokens": 80,
+    model = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
+    # reasoning models spend tokens before answering, so leave room for both
+    extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
+    body = {"model": model, "temperature": 0, "max_tokens": 600, **extra,
             "messages": [{"role": "system", "content": PROMPT.format(intents=INTENTS, today=today, weekday=today.strftime("%A"), state=state)},
                          {"role": "user", "content": pii.mask(text, names)[:500]}]}
     try:
