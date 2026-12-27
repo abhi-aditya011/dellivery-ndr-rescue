@@ -1,0 +1,5 @@
+{
+  "default": {"actions": ["reattempt", "address", "prepaid", "rto"], "languages": ["en", "hinglish", "hi", "ta"], "greeting_name": true},
+  "Lenskart Lite": {"actions": ["reattempt", "address", "rto"]},
+  "Wakefit": {"greeting_name": false}
+}

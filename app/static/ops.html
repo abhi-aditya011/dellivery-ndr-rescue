@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NDR ops console</title>
+<style>:root{--line:#e3e6ea;--mut:#667085;--acc:#0b5cab}*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#f6f7f9;color:#161b22}
+header{padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}h1{font-size:16px;margin:0 auto 0 0}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:14px 20px}
+.k{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}.k b{display:block;font-size:22px}.k span{color:var(--mut);font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:0 20px 20px}@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}input,select,button{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#fff}
+button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var(--acc)}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);font-size:13px}
+th{color:var(--mut);font-weight:500}tr[data-id]{cursor:pointer}tr.sel{background:#e8f1fb}.tag{padding:2px 7px;border-radius:10px;background:#eef0f3;font-size:12px;white-space:nowrap}
+.resolved{background:#dcf5e3}.needs_human,.human{background:#ffe8c7}.opted_out,.closed{background:#f3dede}
+#msgs{max-height:340px;overflow:auto}.m{margin:5px 0;padding:7px 10px;border-radius:8px;background:#f1f3f5;width:fit-content;max-width:85%;overflow-wrap:anywhere}
+.customer{background:#dcf8c6;margin-left:auto}.ops{background:#e8f1fb}#tl{font-size:12px;color:var(--mut);max-height:220px;overflow:auto}.row{display:flex;gap:8px;margin:8px 0}.row input{flex:1;min-width:0}
+.wrap{overflow:auto;max-height:65vh}</style>
+<header><h1>NDR Rescue · ops console</h1><input id="awb" placeholder="AWB to contact"><button class="p" id="go">Start conversation</button></header>
+<div id="metrics"></div>
+<main><section><div class="filters"><select id="status"><option value="">All statuses</option></select><select id="reason"><option value="">All reasons</option></select>
+<select id="lang"><option value="">All languages</option></select><input id="q" placeholder="Search AWB"></div>
+<div class="wrap"><table><thead><tr><th>AWB</th><th>Brand</th><th>Reason</th><th>Lang</th><th>Status</th><th>Outcome</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section id="detail">Select a conversation.</section></main>
+<script>
+const $=s=>document.getElementById(s);let sel=null,last='';
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+const opts={status:['awaiting_reply','in_progress','needs_human','human','pending_tms','resolved','closed','opted_out'],
+reason:['CUSTOMER_NOT_REACHABLE','ADDRESS_ISSUE','CUSTOMER_REFUSED','COD_NOT_READY','FUTURE_DELIVERY_REQUESTED'],lang:['en','hinglish','hi','ta']};
+for(const[k,v]of Object.entries(opts)){v.forEach(x=>$(k).append(new Option(x,x)));$(k).onchange=refresh}$('q').oninput=refresh;
+async function api(u,body){const r=await fetch(u,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error((await r.json()).detail||r.status);return r.json()}
+async function refresh(){
+const m=await api('/api/ops/metrics');$('metrics').replaceChildren(...[['Contacted',m.contacted],['Replied',m.replied],['Resolved',m.resolved],['Rescued',m.rescued],['Rescued %',m.rescued_pct+'%'],
+['Median resolve',m.median_resolve_min==null?'–':m.median_resolve_min+' min'],['Needs human',m.needs_human],['Est. ₹ per rescue',m.cost_per_rescue_inr??'–']].map(([l,v])=>{const d=el('div',null,'k');d.append(el('b',v),el('span',l));return d}));
+const p=new URLSearchParams({status:$('status').value,reason:$('reason').value,lang:$('lang').value,q:$('q').value});
+const rows=await api('/api/ops/conversations?'+p);$('rows').replaceChildren(...rows.map(c=>{const tr=el('tr',null,c.id===sel?'sel':'');tr.dataset.id=c.id;
+[c.awb,c.brand,c.reason.replaceAll('_',' ').toLowerCase(),c.lang].forEach(v=>tr.append(el('td',v)));const s=el('td');s.append(el('span',c.status.replace('_',' '),'tag '+c.status));tr.append(s,el('td',c.outcome||''));
+tr.onclick=()=>{sel=c.id;last='';refresh()};return tr}));
+if(sel)await show()}
+async function show(){const d=await api('/api/ops/conversations/'+sel),c=d.conversation,sig=JSON.stringify([c.status,d.messages.length,d.timeline.length]);if(sig===last)return;last=sig;
+const draft=$('rt')?.value||'';const box=$('detail');box.replaceChildren(el('h3',c.awb+' · '+c.brand));
+const bar=el('div',null,'row'),take=el('button',c.status==='human'?'Return to agent':'Take over','p');take.disabled=c.status==='opted_out';
+take.onclick=async()=>{await api(`/api/ops/conversations/${sel}/${c.status==='human'?'release':'takeover'}`,{});refresh()};
+const link=el('a','Open customer chat');link.href='/chat?c='+sel;link.target='_blank';bar.append(take,link);
+const msgs=el('div');msgs.id='msgs';msgs.append(...d.messages.map(x=>el('div',x.text,'m '+x.sender)));box.append(bar,msgs);
+if(c.status==='human'){const f=el('form',null,'row'),i=el('input');i.id='rt';i.value=draft;i.placeholder='Reply as ops';f.append(i,el('button','Send','p'));
+f.onsubmit=async e=>{e.preventDefault();if(!i.value.trim())return;await api(`/api/ops/conversations/${sel}/reply`,{text:i.value});i.value='';refresh()};box.append(f)}
+box.append(el('h4','Shipment timeline'));const tl=el('div');tl.id='tl';tl.append(...d.timeline.map(t=>el('div',new Date(t.ts*1000).toLocaleTimeString()+'  '+t.type+'  '+(t.detail==='{}'?'':t.detail))));box.append(tl);msgs.scrollTop=1e9}
+$('go').onclick=async()=>{try{const r=await api('/api/ops/start',{awb:$('awb').value.trim()});sel=r.conversation_id;last='';refresh()}catch(e){alert(e.message)}};
+refresh();setInterval(()=>refresh().catch(()=>{}),4000);
+</script>
